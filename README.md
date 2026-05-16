@@ -187,28 +187,6 @@ prevents switching faster than the human eye can read.
 
 ---
 
-## 🎓 Viva Questions & Answers
-
-**Q1. What is MediaPipe?**
-A1. MediaPipe is an open-source framework by Google that provides pre-built ML solutions. The Hands module detects 21 landmark points on each hand from a single RGB image, using a two-stage pipeline: a palm detector followed by a hand keypoint model. This project uses the modern MediaPipe Tasks API.
-
-**Q2. Why don't you train a neural network?**
-A2. The geometry of finger positions is deterministic — if a finger tip is above its middle joint, the finger is extended. Simple maths is faster, more explainable, and requires zero training data or GPU.
-
-**Q3. What is temporal smoothing and why is it needed?**
-A3. MediaPipe detects landmarks independently on every frame. Without smoothing, a slight hand wobble causes the gesture label to flicker every few frames. We store the last 12 predicted labels and take the majority vote, giving a stable output.
-
-**Q4. How does the web stream work?**
-A4. Flask serves a `multipart/x-mixed-replace` HTTP response (MJPEG). Each JPEG frame is written as a new part to the open HTTP connection. The browser `<img>` tag reads this stream and updates the displayed image automatically, creating a video effect without WebRTC.
-
-**Q5. What is the role of each file?**
-A5. `hand_detector.py` wraps MediaPipe Tasks API, `gesture_utils.py` converts landmarks to gesture labels, `main.py` ties everything together with Flask and runs the camera in a background thread, and `index.html` is the browser UI that polls a JSON API for live stats.
-
-**Q6. How do you detect the PERFECT (OK) gesture differently from other gestures?**
-A6. Instead of finger-state flags, we measure the Euclidean distance between the thumb tip (landmark 4) and the index tip (landmark 8), normalised by hand size. When this ratio is below 0.38, the fingertips are close enough to form the circle.
-
----
-
 ## 🚀 Future Improvements
 
 - [ ] Add more ASL alphabet gestures (A–Z)
@@ -218,14 +196,6 @@ A6. Instead of finger-state flags, we measure the Euclidean distance between the
 - [ ] Dark/light theme toggle in UI
 - [ ] Export session gesture log as CSV
 - [ ] Mobile PWA support
-
----
-
-## 👨‍💻 Author
-
-Built as a college mini-project demonstration.
-Stack: Python · OpenCV · MediaPipe · Flask · HTML/CSS/JS
-Approach: Rule-based (zero ML training)
 
 ---
 
