@@ -198,5 +198,3 @@ prevents switching faster than the human eye can read.
 - [ ] Mobile PWA support
 
 ---
-
-*Press `Ctrl+C` in the terminal to stop the server.*
