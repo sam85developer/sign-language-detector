@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign Language Detector</title>
+
+  <!-- Google Fonts: Space Mono (mono/tech) + Syne (display) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ════════════════════════════════════════════════════
+       DESIGN TOKENS
+       ════════════════════════════════════════════════════ */
+    :root {
+      --bg-base    : #0b0c10;
+      --bg-card    : #13141a;
+      --bg-raised  : #1c1e27;
+      --border     : rgba(255,255,255,0.07);
+      --border-glow: rgba(99,255,180,0.35);
+
+      --text-primary  : #f0f1f5;
+      --text-secondary: #8b8fa8;
+      --text-dim      : #4a4d62;
+
+      --accent-green : #00ffaa;
+      --accent-blue  : #00c3ff;
+      --accent-purple: #a78bfa;
+      --accent-pink  : #f472b6;
+      --accent-yellow: #fbbf24;
+
+      --font-display: 'Syne', sans-serif;
+      --font-mono   : 'Space Mono', monospace;
+
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm:  8px;
+
+      --shadow-card: 0 0 0 1px var(--border), 0 8px 32px rgba(0,0,0,0.5);
+      --shadow-glow: 0 0 24px rgba(0,255,170,0.18);
+    }
+
+    /* ════════════════════════════════════════════════════
+       RESET & BASE
+       ════════════════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { font-size: 16px; scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      min-height: 100vh;
+      overflow-x: hidden;
+      /* animated subtle grid background */
+      background-image:
+        linear-gradient(rgba(0,255,170,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,170,.025) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* ════════════════════════════════════════════════════
+       HEADER / NAV BAR
+       ════════════════════════════════════════════════════ */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 32px;
+      height: 64px;
+      background: rgba(11,12,16,0.92);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .header-logo .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 0 16px rgba(0,255,170,0.3);
+    }
+    .header-logo .logo-text {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .header-logo .logo-sub {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      letter-spacing: 0.08em;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    /* Live badge */
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      background: rgba(239,68,68,0.12);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 100px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #ef4444;
+    }
+    .live-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #ef4444;
+      animation: pulse-red 1.4s ease-in-out infinite;
+    }
+    @keyframes pulse-red {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* Snapshot button */
+    .btn {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 16px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.15s, box-shadow 0.15s;
+      text-decoration: none;
+    }
+    .btn:hover  { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+
+    .btn-ghost {
+      background: var(--bg-raised);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+    .btn-ghost:hover { border-color: rgba(255,255,255,0.2); color: var(--text-primary); }
+
+    .btn-accent {
+      background: linear-gradient(135deg, var(--accent-green), #00c3ff);
+      color: #0a0a0a;
+      box-shadow: 0 0 18px rgba(0,255,170,0.25);
+    }
+    .btn-accent:hover { box-shadow: 0 0 28px rgba(0,255,170,0.4); }
+
+    /* ════════════════════════════════════════════════════
+       MAIN LAYOUT
+       ════════════════════════════════════════════════════ */
+    .main {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 20px;
+      padding: 24px 28px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    /* ════════════════════════════════════════════════════
+       VIDEO PANEL (left)
+       ════════════════════════════════════════════════════ */
+    .video-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .video-card {
+      position: relative;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      aspect-ratio: 16/9;
+    }
+
+    .video-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* "CAMERA LOADING" placeholder */
+    .video-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: var(--bg-card);
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      font-family: var(--font-mono);
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.4s;
+    }
+    .video-placeholder.hidden { opacity: 0; }
+
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent-green);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Corner decorations on video card */
+    .video-card::before, .video-card::after {
+      content: '';
+      position: absolute;
+      width: 26px; height: 26px;
+      border-color: var(--accent-green);
+      border-style: solid;
+      z-index: 4;
+      opacity: 0.6;
+    }
+    .video-card::before {
+      top: 10px; left: 10px;
+      border-width: 2px 0 0 2px;
+      border-radius: 4px 0 0 0;
+    }
+    .video-card::after {
+      bottom: 10px; right: 10px;
+      border-width: 0 2px 2px 0;
+      border-radius: 0 0 4px 0;
+    }
+
+    /* ── Quick-stats bar below video ─────────────────── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .stat-chip {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .stat-chip .label {
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+    .stat-chip .value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .stat-chip .value.green  { color: var(--accent-green); }
+    .stat-chip .value.blue   { color: var(--accent-blue);  }
+    .stat-chip .value.purple { color: var(--accent-purple);}
+
+    /* ════════════════════════════════════════════════════
+       RIGHT SIDE PANEL
+       ════════════════════════════════════════════════════ */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Generic card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+    }
+    .card-title {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.14em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    /* ── DETECTED GESTURE card ───────────────────────── */
+    .gesture-card {
+      border-color: var(--border-glow);
+      box-shadow: var(--shadow-card), var(--shadow-glow);
+    }
+
+    .gesture-display {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 18px 0 8px;
+    }
+
+    .gesture-emoji {
+      font-size: 3.8rem;
+      line-height: 1;
+      filter: drop-shadow(0 0 16px rgba(0,255,170,0.4));
+      animation: float 3s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-6px); }
+    }
+
+    .gesture-label {
+      font-size: 2.4rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-align: center;
+      min-height: 60px;
+    }
+    .gesture-label.none {
+      background: none;
+      -webkit-text-fill-color: var(--text-dim);
+      font-size: 1rem;
+      font-weight: 400;
+      font-family: var(--font-mono);
+    }
+
+    .gesture-desc {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    /* Confidence bar */
+    .confidence-wrap {
+      margin-top: 14px;
+    }
+    .confidence-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      letter-spacing: 0.08em;
+    }
+    .conf-value { color: var(--accent-green); font-size: 0.75rem; font-weight: 700; }
+    .conf-bar {
+      height: 6px;
+      background: var(--bg-raised);
+      border-radius: 100px;
+      overflow: hidden;
+    }
+    .conf-fill {
+      height: 100%;
+      border-radius: 100px;
+      background: linear-gradient(90deg, var(--accent-green), var(--accent-blue));
+      transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      width: 0%;
+    }
+
+    /* ── GESTURE HISTORY card ────────────────────────── */
+    .history-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 48px;
+    }
+
+    .history-tag {
+      padding: 5px 12px;
+      background: var(--bg-raised);
+      border: 1px solid var(--border);
+      border-radius: 100px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      transition: all 0.2s;
+    }
+    .history-tag.latest {
+      background: rgba(0,255,170,0.1);
+      border-color: rgba(0,255,170,0.35);
+      color: var(--accent-green);
+    }
+
+    .no-history {
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      align-self: center;
+    }
+
+    /* ── GESTURE GUIDE card ──────────────────────────── */
+    .guide-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .guide-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--bg-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: default;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .guide-item:hover {
+      border-color: rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.04);
+    }
+    .guide-item.active {
+      border-color: var(--accent-green);
+      background: rgba(0,255,170,0.07);
+    }
+    .guide-emoji { font-size: 1.4rem; line-height: 1; }
+    .guide-info  { display: flex; flex-direction: column; gap: 1px; }
+    .guide-name  {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .guide-hint  {
+      font-size: 0.6rem;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ════════════════════════════════════════════════════
+       FOOTER
+       ════════════════════════════════════════════════════ */
+    .footer {
+      text-align: center;
+      padding: 20px;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.06em;
+      border-top: 1px solid var(--border);
+      margin-top: 8px;
+    }
+
+    /* ════════════════════════════════════════════════════
+       NOTIFICATIONS / TOAST
+       ════════════════════════════════════════════════════ */
+    #toast {
+      position: fixed;
+      bottom: 32px;
+      right: 32px;
+      padding: 12px 20px;
+      background: var(--bg-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.8rem;
+      color: var(--text-primary);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      transform: translateY(20px);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+      z-index: 999;
+      pointer-events: none;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ════════════════════════════════════════════════════
+       RESPONSIVE
+       ════════════════════════════════════════════════════ */
+    @media (max-width: 960px) {
+      .main { grid-template-columns: 1fr; }
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+      .guide-grid { grid-template-columns: repeat(3, 1fr); }
+      .header { padding: 0 18px; }
+    }
+    @media (max-width: 600px) {
+      .main { padding: 14px 12px; }
+      .stats-row { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ═══════════════════════════════════════════════════
+       HEADER
+       ═══════════════════════════════════════════════════ -->
+  <header class="header">
+    <div class="header-logo">
+      <div class="logo-icon">🤟</div>
+      <div>
+        <div class="logo-text">Sign Language Detector</div>
+        <div class="logo-sub">REAL-TIME </div>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <div class="live-badge">
+        <span class="live-dot"></span>
+        LIVE
+      </div>
+      <a href="/snapshot" class="btn btn-ghost" id="snapshotBtn" title="Save current frame">
+        📸 Snapshot
+      </a>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════════
+       MAIN CONTENT
+       ═══════════════════════════════════════════════════ -->
+  <main class="main">
+
+    <!-- ─── LEFT : Video + Stats ────────────────────── -->
+    <div class="video-panel">
+
+      <!-- Video feed -->
+      <div class="video-card">
+        <div class="video-placeholder" id="placeholder">
+          <div class="spinner"></div>
+          <span>Connecting to camera …</span>
+        </div>
+        <img id="videoFeed"
+             src="/video_feed"
+             alt="Webcam feed"
+             onload="document.getElementById('placeholder').classList.add('hidden')" />
+      </div>
+
+      <!-- Quick stats row -->
+      <div class="stats-row">
+        <div class="stat-chip">
+          <span class="label">FPS</span>
+          <span class="value green" id="fps">—</span>
+        </div>
+        <div class="stat-chip">
+          <span class="label">Hands</span>
+          <span class="value blue" id="handCount">—</span>
+        </div>
+        <div class="stat-chip">
+          <span class="label">Confidence</span>
+          <span class="value purple" id="confNum">—</span>
+        </div>
+        <div class="stat-chip">
+          <span class="label">Session</span>
+          <span class="value" id="sessionTime">0:00</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ─── RIGHT : Info panels ──────────────────────── -->
+    <div class="side-panel">
+
+      <!-- Detected gesture card -->
+      <div class="card gesture-card">
+        <div class="card-title">⚡ Detected Gesture</div>
+
+        <div class="gesture-display">
+          <div class="gesture-emoji" id="gestureEmoji">🤷</div>
+          <div class="gesture-label none" id="gestureLabel">Waiting for hand …</div>
+          <div class="gesture-desc" id="gestureDesc">Show your hand to the camera</div>
+        </div>
+
+        <div class="confidence-wrap">
+          <div class="confidence-top">
+            <span>CONFIDENCE</span>
+            <span class="conf-value" id="confPct">0%</span>
+          </div>
+          <div class="conf-bar">
+            <div class="conf-fill" id="confFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gesture history card -->
+      <div class="card">
+        <div class="card-title">🕑 Session History</div>
+        <div class="history-list" id="historyList">
+          <span class="no-history">No gestures yet …</span>
+        </div>
+      </div>
+
+      <!-- Gesture guide card -->
+      <div class="card">
+        <div class="card-title">📖 Gesture Guide</div>
+        <div class="guide-grid" id="guideGrid">
+          <!-- Populated by JS using GESTURE_GUIDE -->
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    REAL-TIME SIGN LANGUAGE DETECTOR &nbsp;·&nbsp;
+  </footer>
+
+  <!-- Toast notification -->
+  <div id="toast">📸 Snapshot saved!</div>
+
+  <!-- ═══════════════════════════════════════════════════
+       JAVASCRIPT
+       ═══════════════════════════════════════════════════ -->
+  <script>
+    /* ── Gesture guide data (mirrors gesture_utils.py) ── */
+    const GESTURE_GUIDE = [
+      { key:"0",     emoji:"✊", desc:"Closed fist"          },
+      { key:"1",     emoji:"☝️",  desc:"Index only"           },
+      { key:"2",     emoji:"🤞", desc:"Thumb + Index"        },
+      { key:"3",     emoji:"🤟", desc:"Three fingers"        },
+      { key:"4",     emoji:"🖖", desc:"Four fingers"         },
+      { key:"HI",    emoji:"🖐️",  desc:"Open palm"           },
+      { key:"HELLO", emoji:"👍", desc:"Thumbs up"            },
+      { key:"PEACE", emoji:"✌️",  desc:"V sign / Peace"      },
+      { key:"OK",    emoji:"👌", desc:"Thumb-index circle"   },
+    ];
+
+    const GESTURE_COLORS = {
+      "0"    : "#ef4444",
+      "1"    : "#f97316",
+      "2"    : "#eab308",
+      "3"    : "#22c55e",
+      "4"    : "#06b6d4",
+      "HI"   : "#6366f1",
+      "HELLO": "#a855f7",
+      "PEACE": "#ec4899",
+      "OK"   : "#10b981",
+    };
+
+    /* ── Build guide grid ──────────────────────────────── */
+    const guideGrid = document.getElementById("guideGrid");
+    GESTURE_GUIDE.forEach(g => {
+      const el = document.createElement("div");
+      el.className = "guide-item";
+      el.id = `guide-${g.key}`;
+      el.innerHTML = `
+        <span class="guide-emoji">${g.emoji}</span>
+        <div class="guide-info">
+          <span class="guide-name">${g.key}</span>
+          <span class="guide-hint">${g.desc}</span>
+        </div>`;
+      guideGrid.appendChild(el);
+    });
+
+    /* ── State ─────────────────────────────────────────── */
+    let prevGesture = "";
+    let sessionStart = Date.now();
+    let historyArr = [];
+
+    /* ── DOM refs ──────────────────────────────────────── */
+    const $emoji     = document.getElementById("gestureEmoji");
+    const $label     = document.getElementById("gestureLabel");
+    const $desc      = document.getElementById("gestureDesc");
+    const $confFill  = document.getElementById("confFill");
+    const $confPct   = document.getElementById("confPct");
+    const $fps       = document.getElementById("fps");
+    const $handCount = document.getElementById("handCount");
+    const $confNum   = document.getElementById("confNum");
+    const $histList  = document.getElementById("historyList");
+    const $toast     = document.getElementById("toast");
+
+    /* ── Update UI from API response ───────────────────── */
+    function updateUI(data) {
+      const { gesture, confidence, fps, hands_found, log } = data;
+
+      // ── Stats chips
+      $fps.textContent       = fps;
+      $handCount.textContent = hands_found;
+      $confNum.textContent   = gesture !== "None" ? `${confidence}%` : "—";
+
+      // ── Gesture display card
+      const gInfo = GESTURE_GUIDE.find(g => g.key === gesture);
+
+      if (gesture && gesture !== "None" && gInfo) {
+        $emoji.textContent = gInfo.emoji;
+        $label.textContent = gesture;
+        $label.classList.remove("none");
+        $label.style.background =
+          `linear-gradient(135deg, ${GESTURE_COLORS[gesture] || "#00ffaa"}, #00c3ff)`;
+        $label.style.webkitBackgroundClip = "text";
+        $label.style.webkitTextFillColor  = "transparent";
+        $label.style.backgroundClip       = "text";
+        $desc.textContent = gInfo.desc;
+
+        $confFill.style.width = `${confidence}%`;
+        $confPct.textContent  = `${confidence}%`;
+      } else {
+        $emoji.textContent = "🤷";
+        $label.textContent = "Waiting for hand …";
+        $label.className   = "gesture-label none";
+        $label.style       = "";
+        $desc.textContent  = "Show your hand to the camera";
+        $confFill.style.width = "0%";
+        $confPct.textContent  = "0%";
+      }
+
+      // ── Highlight active guide item
+      document.querySelectorAll(".guide-item").forEach(el => {
+        el.classList.toggle("active", el.id === `guide-${gesture}`);
+      });
+
+      // ── History tags
+      if (log && log.length > 0) {
+        historyArr = log;
+        $histList.innerHTML = "";
+        log.slice().reverse().forEach((g, i) => {
+          const tag = document.createElement("span");
+          tag.className = "history-tag" + (i === 0 ? " latest" : "");
+          tag.textContent = g;
+          $histList.appendChild(tag);
+        });
+      }
+
+      prevGesture = gesture;
+    }
+
+    /* ── Poll gesture data every 400 ms ─────────────────── */
+    async function poll() {
+      try {
+        const res  = await fetch("/gesture_data");
+        const data = await res.json();
+        updateUI(data);
+      } catch (e) {
+        // Server might not be ready yet — silently retry
+      }
+    }
+    setInterval(poll, 400);
+    poll();   // immediate first call
+
+    /* ── Session timer ─────────────────────────────────── */
+    function updateTimer() {
+      const elapsed = Math.floor((Date.now() - sessionStart) / 1000);
+      const m = Math.floor(elapsed / 60);
+      const s = elapsed % 60;
+      document.getElementById("sessionTime").textContent =
+        `${m}:${String(s).padStart(2, "0")}`;
+    }
+    setInterval(updateTimer, 1000);
+
+    /* ── Snapshot button toast ─────────────────────────── */
+    document.getElementById("snapshotBtn").addEventListener("click", function(e) {
+      // Let the browser follow the /snapshot link naturally (download)
+      // Just show a toast after a short delay
+      setTimeout(() => {
+        $toast.textContent = "📸 Snapshot downloaded!";
+        $toast.classList.add("show");
+        setTimeout(() => $toast.classList.remove("show"), 2800);
+      }, 600);
+    });
+  </script>
+</body>
+</html>
